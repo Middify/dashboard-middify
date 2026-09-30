@@ -11,7 +11,18 @@ const numberFormatter = new Intl.NumberFormat("es-CL");
 const cleanMarketplaceName = (name) => {
   if (!name || String(name).toLowerCase() === "sin nombre")
     return "Desconocido";
-  return String(name).replace(/[-_]+/g, " ").trim();
+  let cleanedName = String(name).replace(/[-_]+/g, " ").trim();
+
+  cleanedName = cleanedName
+    .replace(/\.cl$/i, "")
+    .replace(/\s+cl$/i, "")
+    .trim();
+
+  if (cleanedName.toLowerCase().includes("meli")) {
+    return "Mercado Libre";
+  }
+
+  return cleanedName;
 };
 const normalizeStateName = (value = "") =>
   value
@@ -48,31 +59,55 @@ const aggregateTenants = (tenants) => {
   tenants.forEach((tenant) => {
     (Array.isArray(tenant?.marketplaces) ? tenant.marketplaces : []).forEach(
       (marketplace) => {
-        const name = marketplace?.name ?? "Sin nombre";
+        const rawName = marketplace?.name ?? "Sin nombre";
+        const cleanName = cleanMarketplaceName(rawName);
         const countValue = sumAllowedStatesCount(marketplace);
-        map.set(name, (map.get(name) || 0) + countValue);
+
+        const prev = map.get(cleanName) || {
+          name: cleanName,
+          count: 0,
+          rawName,
+        };
+        map.set(cleanName, {
+          name: cleanName,
+          rawName: prev.rawName,
+          count: prev.count + countValue,
+        });
       },
     );
   });
-  return Array.from(map.entries()).map(([name, count]) => ({
-    id: name,
-    name,
-    cleanName: cleanMarketplaceName(name),
-    count,
+  return Array.from(map.values()).map((item) => ({
+    id: item.name,
+    name: item.rawName,
+    cleanName: item.name,
+    count: item.count,
   }));
 };
 
-const normalizeTenantMarketplaces = (tenant, index) =>
-  (Array.isArray(tenant?.marketplaces) ? tenant.marketplaces : []).map(
-    (marketplace, marketplaceIndex) => ({
-      id:
-        marketplace?.name ??
-        `tenant-${tenant?.tenantId ?? index}-marketplace-${marketplaceIndex}`,
-      name: marketplace?.name ?? "Sin nombre",
-      cleanName: cleanMarketplaceName(name),
-      count: sumAllowedStatesCount(marketplace),
-    }),
+const normalizeTenantMarketplaces = (tenant) => {
+  const map = new Map();
+  (Array.isArray(tenant?.marketplaces) ? tenant.marketplaces : []).forEach(
+    (marketplace) => {
+      const rawName = marketplace?.name ?? "Sin nombre";
+      const cleanName = cleanMarketplaceName(rawName);
+      const countValue = sumAllowedStatesCount(marketplace);
+
+      const prev = map.get(cleanName) || { name: cleanName, count: 0, rawName };
+      map.set(cleanName, {
+        name: cleanName,
+        rawName: prev.rawName,
+        count: prev.count + countValue,
+      });
+    },
   );
+
+  return Array.from(map.values()).map((item) => ({
+    id: item.name,
+    name: item.rawName,
+    cleanName: item.name,
+    count: item.count,
+  }));
+};
 
 const CardMarketplace = ({ tenants, isAggregated }) => {
   const cardData = useMemo(() => {
@@ -86,7 +121,7 @@ const CardMarketplace = ({ tenants, isAggregated }) => {
       : {
           id: `marketplace-${tenants[0].tenantId ?? "tenant"}`,
           title: tenants[0]?.tenantName ?? "Sin nombre",
-          marketplaces: normalizeTenantMarketplaces(tenants[0], 0),
+          marketplaces: normalizeTenantMarketplaces(tenants[0]),
         };
   }, [tenants, isAggregated]);
 

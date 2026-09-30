@@ -41,7 +41,7 @@ const Navbar = ({
 
   const initials = useMemo(
     () => getInitials(user?.fullName, user?.email) ?? "US",
-    [user?.fullName, user?.email]
+    [user?.fullName, user?.email],
   );
 
   useEffect(() => {
@@ -130,9 +130,15 @@ const Navbar = ({
         onClick={handleToggleSidebarCollapse}
         className="absolute left-2 top-1/2 hidden -translate-y-1/2 h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 lg:flex"
         aria-label={
-          isSidebarCollapsed ? "Expandir barra lateral" : "Contraer barra lateral"
+          isSidebarCollapsed
+            ? "Expandir barra lateral"
+            : "Contraer barra lateral"
         }
-        title={isSidebarCollapsed ? "Expandir barra lateral" : "Contraer barra lateral"}
+        title={
+          isSidebarCollapsed
+            ? "Expandir barra lateral"
+            : "Contraer barra lateral"
+        }
       >
         {isSidebarCollapsed ? (
           <ChevronRightIcon fontSize="small" />
@@ -140,8 +146,8 @@ const Navbar = ({
           <ChevronLeftIcon fontSize="small" />
         )}
       </button>
-      <nav className="flex h-16 w-full justify-center px-4 sm:px-6 lg:px-8">
-        <div className="flex w-full max-w-6xl items-center gap-3 lg:pl-12">
+      <nav className="flex h-16 w-full px-4 sm:px-6 lg:px-8">
+        <div className="flex w-full items-center gap-3 lg:pl-12">
           <button
             type="button"
             onClick={handleToggleMobileSidebar}

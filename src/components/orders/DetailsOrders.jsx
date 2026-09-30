@@ -164,13 +164,13 @@ const DetailsOrders = ({
   return (
     <div className="flex flex-col pt-6 gap-6">
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {/* CABECERA CON BOTONES DE EDICIÓN */}
+        {/* BOTONES DE EDICIÓN */}
         <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100">
           <h2 className="text-lg font-bold text-slate-800">
             Detalles de la Orden
           </h2>
-          {/*<div className="flex gap-2">
-            {!isEditing ? (
+          <div className="flex gap-2">
+            {/*{!isEditing ? (
               canEdit && (
                 <button
                   onClick={() => setIsEditing(true)}
@@ -197,8 +197,8 @@ const DetailsOrders = ({
                   Guardar Cambios
                 </button>
               </>
-            )}
-          </div>*/}
+            )}*/}
+          </div>
         </div>
 
         {orderId && loading && (

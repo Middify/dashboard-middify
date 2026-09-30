@@ -86,6 +86,7 @@ const PanelSeven = ({ data }) => {
               const isSuccess =
                 statusName.toLowerCase().includes("procesada") ||
                 statusName.toLowerCase().includes("success");
+              const isActual = index === 0;
 
               let chipColors = "bg-slate-50 border-slate-200 text-slate-700";
               if (isError) chipColors = "bg-red-50 border-red-200 text-red-700";
@@ -120,6 +121,12 @@ const PanelSeven = ({ data }) => {
                   <TableCell className="text-slate-600">
                     <div className="flex flex-col gap-1">
                       <span className="text-sm">
+                        {/* ETIQUETA VISUAL */}
+                        {isActual && (
+                          <strong className="text-indigo-600 font-bold mr-1">
+                            Actual:
+                          </strong>
+                        )}
                         {cleanMessage(log.mensaje)}
                       </span>
                       <div className="flex items-center gap-1.5 text-slate-400 mt-1">

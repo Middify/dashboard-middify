@@ -169,6 +169,24 @@ const getColumnRawValue = (order, key) => {
     case "message":
     case "mensaje":
       return order.message || "—";
+    //COURIER Y WMS
+    case "courierName":
+      return order.extras?.courierName || "—";
+    case "courierStatus": {
+      const history =
+        order.extras?.courierStatusHistory?.length > 0
+          ? order.extras.courierStatusHistory
+          : order.extras?.pinflagHistory || [];
+      const last = history[history.length - 1];
+      return last ? last.statusName || last.statusId || last.status : "—";
+    }
+    case "wmsName":
+      return order.extras?.wmsName || "—";
+    case "wmsStatus": {
+      const history = order.extras?.wmsStatusHistory || [];
+      const last = history[history.length - 1];
+      return last ? last.statusName || last.statusId : "—";
+    }
     default:
       return order[key];
   }
@@ -441,6 +459,128 @@ const buildColumnDefinition = (
         ),
       };
 
+    case "courierName":
+    case "wmsName":
+      return {
+        ...base,
+        minWidth: 150,
+        renderHeader: (params) => {
+          const uniqueNames = Array.from(
+            new Set(
+              (headerFilters.allRows || [])
+                .map((o) => getColumnRawValue(o, column.value))
+                .filter((v) => v && v !== "—"),
+            ),
+          ).map((st) => ({ value: st, label: st }));
+
+          return (
+            <HeaderSelectFilter
+              title={params.colDef.headerName}
+              value={headerFilters[column.value]}
+              onChange={(val) =>
+                headerFilters.setDynamicFilter &&
+                headerFilters.setDynamicFilter(column.value, val)
+              }
+              options={uniqueNames}
+            />
+          );
+        },
+        renderCell: ({ row }) => {
+          const val = row[column.value];
+          if (!val || val === "—")
+            return <span className="text-slate-300">—</span>;
+          return (
+            <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+              {val}
+            </span>
+          );
+        },
+      };
+
+    // ESTADOS (COURIER Y WMS)
+    case "courierStatus":
+    case "wmsStatus":
+      return {
+        ...base,
+        minWidth: 170,
+        renderHeader: (params) => {
+          const isWms = column.value === "wmsStatus";
+          const wmsStatuses = [{ value: "PACKED", label: "PACKED" }];
+          const courierStatuses = [
+            { value: "processed", label: "Procesado" },
+            { value: "in_transit", label: "En Tránsito" },
+            { value: "on_delivery", label: "En Reparto" },
+            { value: "delivered", label: "Entregado" },
+            //{ value: "shipped", label: "Enviado" },
+          ];
+          const currentOptions = isWms ? wmsStatuses : courierStatuses;
+
+          return (
+            <HeaderSelectFilter
+              title={params.colDef.headerName}
+              value={headerFilters[column.value]}
+              onChange={(val) =>
+                headerFilters.setDynamicFilter &&
+                headerFilters.setDynamicFilter(column.value, val)
+              }
+              options={currentOptions}
+            />
+          );
+        },
+        renderCell: ({ row }) => {
+          const val = row[column.value];
+          if (!val || val === "—")
+            return <span className="text-slate-300">—</span>;
+
+          const isWms = column.value === "wmsStatus";
+          return (
+            <span
+              className={`px-2.5 py-1 text-xs font-semibold rounded-md border capitalize whitespace-nowrap ${
+                isWms
+                  ? "text-blue-700 bg-blue-50 border-blue-200"
+                  : "text-purple-700 bg-purple-50 border-purple-200"
+              }`}
+            >
+              {val}
+            </span>
+          );
+        },
+      };
+    /*case "courierStatus":
+    case "wmsStatus":
+      return {
+        ...base,
+        minWidth: 170,
+        renderHeader: (params) => (
+          <HeaderInputFilter
+            title={params.colDef.headerName}
+            value={headerFilters[column.value]}
+            onChange={(val) =>
+              headerFilters.setDynamicFilter &&
+              headerFilters.setDynamicFilter(column.value, val)
+            }
+            placeholder="Buscar estado..."
+          />
+        ),
+        renderCell: ({ row }) => {
+          const val = row[column.value];
+          if (!val || val === "—") return <span className="text-slate-300">—</span>;
+
+          const isWms = column.value === "wmsStatus";
+          return (
+            <span
+              className={`px-2.5 py-1 text-xs font-semibold rounded-md border capitalize whitespace-nowrap ${
+                isWms
+                  ? "text-blue-700 bg-blue-50 border-blue-200"
+                  : "text-purple-700 bg-purple-50 border-purple-200"
+              }`}
+            >
+              {val}
+            </span>
+          );
+        },
+      };*/
+
     default:
       return base;
   }
@@ -477,6 +617,15 @@ export const useOrdersTableLogic = ({
   } = useTableState({ initialPageSize: 100 });
 
   const [selectedMarketplace, setSelectedMarketplace] = useState("");
+  const [dynamicFilters, setDynamicFilters] = useState({});
+
+  const handleDynamicFilterChange = useCallback(
+    (key, value) => {
+      setDynamicFilters((prev) => ({ ...prev, [key]: value }));
+      resetPagination();
+    },
+    [resetPagination],
+  );
 
   const apiStatus = selectedOrderState
     ? selectedOrderState.replace(/_/g, " ")
@@ -499,6 +648,10 @@ export const useOrdersTableLogic = ({
       originStatus: originStatusFilter || undefined,
       processingStatus: processingStatusFilter || undefined,
       folio: folioFilter || undefined,
+      courierName: dynamicFilters.courierName || undefined,
+      courierStatus: dynamicFilters.courierStatus || undefined,
+      wmsName: dynamicFilters.wmsName || undefined,
+      wmsStatus: dynamicFilters.wmsStatus || undefined,
     }),
     [
       selectedTenantId,
@@ -514,6 +667,7 @@ export const useOrdersTableLogic = ({
       originStatusFilter,
       processingStatusFilter,
       folioFilter,
+      dynamicFilters,
     ],
   );
 
@@ -634,6 +788,9 @@ export const useOrdersTableLogic = ({
       setProcessingStatus: setProcessingStatusFilter,
       folio: folioFilter,
       setFolio: setFolioFilter,
+      setDynamicFilter: handleDynamicFilterChange,
+      ...dynamicFilters,
+      allRows: orders,
     }),
     [
       originStatusFilter,
@@ -642,11 +799,46 @@ export const useOrdersTableLogic = ({
       setProcessingStatusFilter,
       folioFilter,
       setFolioFilter,
+      handleDynamicFilterChange,
+      dynamicFilters,
+      orders,
     ],
   );
 
   const activeColumns = useMemo(() => {
     let mergedColumns = [...DASHBOARD_COLUMNS_TEMPLATE];
+
+    const hasLogistics = orders.some(
+      (o) =>
+        o.extras?.courierName ||
+        o.extras?.courierStatusHistory?.length > 0 ||
+        o.extras?.pinflagHistory?.length > 0 ||
+        o.extras?.wmsName ||
+        o.extras?.wmsStatusHistory?.length > 0,
+    );
+
+    if (hasLogistics) {
+      mergedColumns.push({
+        value: "courierName",
+        title: "Courier",
+        active: true,
+      });
+      mergedColumns.push({
+        value: "courierStatus",
+        title: "Estado Courier",
+        active: true,
+      });
+      mergedColumns.push({
+        value: "wmsName",
+        title: "Bodega (WMS)",
+        active: true,
+      });
+      mergedColumns.push({
+        value: "wmsStatus",
+        title: "Estado WMS",
+        active: true,
+      });
+    }
 
     if (Array.isArray(columnsData) && columnsData.length > 0) {
       mergedColumns = mergedColumns.map((templateCol) => {
@@ -667,7 +859,7 @@ export const useOrdersTableLogic = ({
           (a.sortOrder ?? a.originalIndex ?? 0) -
           (b.sortOrder ?? b.originalIndex ?? 0),
       );
-  }, [columnsData]);
+  }, [columnsData, orders]);
 
   const rows = useMemo(() => {
     return orders.map((order, index) => {

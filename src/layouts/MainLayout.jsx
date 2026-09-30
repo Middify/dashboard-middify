@@ -337,7 +337,7 @@ const MainLayout = () => {
           activeOrderState={resolvedOrderState}
         />
         <div className="flex-1 px-4 pb-10 sm:px-6 lg:px-8 overflow-y-auto">
-          <main className="w-full mx-auto max-w-7xl">
+          <main className="w-full ">
             <Outlet context={contextValue} />
           </main>
         </div>

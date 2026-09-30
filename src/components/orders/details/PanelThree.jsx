@@ -43,6 +43,50 @@ const EditableAddressBlock = ({
       placeholder: "Ej. +56912345678",
     },
   ];
+  // EXTRAER NOMBRE
+  const getContactName = (addr) => {
+    if (typeof addr.contactPerson === "object" && addr.contactPerson) {
+      return [addr.contactPerson.name, addr.contactPerson.lastName]
+        .filter(Boolean)
+        .join(" ");
+    }
+    return addr.contactPerson || "";
+  };
+
+  //EXTRAER TELÉFONO
+  const getContactPhone = (addr) => {
+    return addr.contactPerson?.phone || addr.contactPhone || "";
+  };
+
+  const handleInputChange = (fieldKey, value) => {
+    if (fieldKey === "contactPerson") {
+      const parts = value.split(" ");
+      const name = parts[0] || "";
+      const lastName = parts.slice(1).join(" ") || "";
+      const currentContact =
+        typeof address.contactPerson === "object" && address.contactPerson
+          ? address.contactPerson
+          : {};
+
+      onChange(typeKey, index, "contactPerson", {
+        ...currentContact,
+        name,
+        lastName,
+      });
+    } else if (fieldKey === "contactPhone") {
+      const currentContact =
+        typeof address.contactPerson === "object" && address.contactPerson
+          ? address.contactPerson
+          : {};
+
+      onChange(typeKey, index, "contactPerson", {
+        ...currentContact,
+        phone: value,
+      });
+    } else {
+      onChange(typeKey, index, fieldKey, value);
+    }
+  };
 
   return (
     <div
@@ -54,28 +98,36 @@ const EditableAddressBlock = ({
     >
       <h3 className="text-sm font-semibold text-slate-800 mb-3">{title}</h3>
       <dl className="grid gap-3 sm:grid-cols-2">
-        {fields.map((field) => (
-          <div key={field.key}>
-            <dt className="text-xs font-semibold uppercase text-slate-500">
-              {field.label}
-            </dt>
-            {isEditing ? (
-              <input
-                type="text"
-                value={address[field.key] || ""}
-                onChange={(e) =>
-                  onChange(typeKey, index, field.key, e.target.value)
-                }
-                placeholder={field.placeholder}
-                className="w-full text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-md px-2 py-1 mt-1 focus:outline-none focus:border-indigo-500 focus:bg-white"
-              />
-            ) : (
-              <dd className="text-sm text-slate-700 mt-0.5">
-                {formatText(address[field.key])}
-              </dd>
-            )}
-          </div>
-        ))}
+        {fields.map((field) => {
+          const isName = field.key === "contactPerson";
+          const isPhone = field.key === "contactPhone";
+          const val = isName
+            ? getContactName(address)
+            : isPhone
+              ? getContactPhone(address)
+              : address[field.key] || "";
+
+          return (
+            <div key={field.key}>
+              <dt className="text-xs font-semibold uppercase text-slate-500">
+                {field.label}
+              </dt>
+              {isEditing ? (
+                <input
+                  type="text"
+                  value={val}
+                  onChange={(e) => handleInputChange(field.key, e.target.value)}
+                  placeholder={field.placeholder}
+                  className="w-full text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-md px-2 py-1 mt-1 focus:outline-none focus:border-indigo-500 focus:bg-white"
+                />
+              ) : (
+                <dd className="text-sm text-slate-700 mt-0.5">
+                  {formatText(val)}
+                </dd>
+              )}
+            </div>
+          );
+        })}
       </dl>
     </div>
   );
@@ -85,19 +137,20 @@ const PanelThree = ({ data, isEditing, onChange }) => {
   if (!data) return <p className="text-sm text-slate-600">Sin datos</p>;
 
   // Extraemos limpiamente el monto numérico
-  const cost =
+  const costValue =
     typeof data?.cost === "object"
       ? (data?.cost?.amount ?? 0)
       : (data?.cost ?? 0);
+
   const date = formatDateTime(data?.cost?.date ?? data?.date);
   const pickUpAddresses = safeArray(data?.pickupAddress);
   const deliveryAddresses = safeArray(data?.address);
+
   const handleAddressChange = (typeKey, index, field, value) => {
     const list = [...safeArray(data?.[typeKey])];
     list[index] = { ...list[index], [field]: value };
     onChange(typeKey, list);
   };
-
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -121,7 +174,7 @@ const PanelThree = ({ data, isEditing, onChange }) => {
           {isEditing ? (
             <input
               type="number"
-              value={cost}
+              value={costValue}
               onChange={(e) => onChange("cost", e.target.value)}
               ß
               placeholder="Ej. 3033"
@@ -129,7 +182,7 @@ const PanelThree = ({ data, isEditing, onChange }) => {
             />
           ) : (
             <p className="mt-1 text-sm font-medium text-slate-800">
-              {formatMoney(cost)}
+              {formatMoney(data?.cost)}
             </p>
           )}
         </div>

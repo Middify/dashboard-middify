@@ -33,6 +33,10 @@ export const buildUrlWithParams = ({
   folio,
   sortField,
   sortDirection,
+  courierName,
+  courierStatus,
+  wmsName,
+  wmsStatus,
 } = {}) => {
   const url = new URL(API_URL);
   if (tenantId) url.searchParams.set("tenantId", tenantId);
@@ -50,6 +54,10 @@ export const buildUrlWithParams = ({
   if (folio) url.searchParams.set("folio", folio);
   if (sortField) url.searchParams.set("sortField", sortField);
   if (sortDirection) url.searchParams.set("sortDirection", sortDirection);
+  if (courierName) url.searchParams.set("courierName", courierName);
+  if (courierStatus) url.searchParams.set("courierStatus", courierStatus);
+  if (wmsName) url.searchParams.set("wmsName", wmsName);
+  if (wmsStatus) url.searchParams.set("wmsStatus", wmsStatus);
   return url;
 };
 

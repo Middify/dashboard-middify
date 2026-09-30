@@ -248,7 +248,7 @@ const CreateUsers = ({
               </select>
             </div>
           </div>
-          {/* 🌟 MENSAJE ACLARATORIO PARA UX */}
+          {/* MENSAJE ACLARATORIO */}
           {isGlobalRole && (
             <div className="flex items-start gap-2 bg-indigo-50 text-indigo-700 p-3 rounded-xl text-sm font-medium border border-indigo-100">
               <InfoOutlinedIcon fontSize="small" className="mt-0.5 shrink-0" />

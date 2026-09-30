@@ -38,9 +38,26 @@ const CustomTooltip = ({ active, payload, label }) => {
     const data = payload[0].payload;
     return (
       <div className="bg-white p-4 border border-slate-200 shadow-xl rounded-xl ring-1 ring-slate-100">
-        <p className="text-xs font-bold text-slate-400 mb-2 uppercase tracking-wider">
-          {new Date(data.fecha).toLocaleString()}
-        </p>
+        {/* Bloque de Tiempos (NUEVO) */}
+        <div className="mb-3 pb-2 border-b border-slate-100">
+          <div className="flex justify-between items-center text-xs mb-1">
+            <span className="text-slate-500 font-medium">Solicitud:</span>
+            <span className="font-bold text-slate-700">
+              {data.fechaIngreso
+                ? new Date(data.fechaIngreso).toLocaleTimeString()
+                : "—"}
+            </span>
+          </div>
+          <div className="flex justify-between items-center text-xs">
+            <span className="text-slate-500 font-medium">Actualización:</span>
+            <span className="font-bold text-indigo-600">
+              {new Date(data.fecha).toLocaleTimeString()}
+            </span>
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1 uppercase tracking-wider text-right">
+            {new Date(data.fecha).toLocaleDateString()}
+          </p>
+        </div>
 
         <div className="space-y-3 mb-3">
           <div className="flex items-center justify-between gap-4">
@@ -150,8 +167,11 @@ const StockTab = ({ history }) => {
           <Table className="min-w-[650px]" aria-label="historial stock table">
             <TableHead>
               <TableRow className="bg-slate-50">
-                <TableCell className="font-bold text-slate-600 text-xs uppercase">
-                  Fecha
+                <TableCell className="font-bold text-slate-600 text-xs uppercase w-[120px]">
+                  Solicitud
+                </TableCell>
+                <TableCell className="font-bold text-slate-600 text-xs uppercase w-[120px]">
+                  Actualización
                 </TableCell>
                 <TableCell className="font-bold text-slate-600 text-xs uppercase">
                   Operación
@@ -177,17 +197,39 @@ const StockTab = ({ history }) => {
             <TableBody>
               {sortedHistory.map((log, index) => {
                 const stockDiff = log.stockNuevo - log.stockAnterior;
+                const ingresoDate = log.fechaIngreso
+                  ? new Date(log.fechaIngreso)
+                  : null;
+                const actualizacionDate = new Date(log.fecha);
                 return (
                   <TableRow
                     key={index}
                     className="[&:last-child_td]:border-0 [&:last-child_th]:border-0 hover:bg-slate-50"
                   >
+                    {/* Fecha de solicitud */}
                     <TableCell
                       component="th"
                       scope="row"
-                      className="text-slate-600 font-medium"
+                      className="text-slate-500 font-medium text-xs"
                     >
-                      {new Date(log.fecha).toLocaleString()}
+                      {ingresoDate ? (
+                        <>
+                          <div className="text-slate-600 font-bold">
+                            {ingresoDate.toLocaleDateString()}
+                          </div>
+                          <div>{ingresoDate.toLocaleTimeString()}</div>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </TableCell>
+
+                    {/* Fecha de actualización */}
+                    <TableCell className="text-indigo-600 font-medium text-xs">
+                      <div className="font-bold">
+                        {actualizacionDate.toLocaleDateString()}
+                      </div>
+                      <div>{actualizacionDate.toLocaleTimeString()}</div>
                     </TableCell>
                     <TableCell className="max-w-[200px] sm:max-w-[250px]">
                       <MuiTooltip title={log.operacion} placement="top" arrow>

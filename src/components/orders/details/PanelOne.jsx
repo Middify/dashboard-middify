@@ -122,7 +122,7 @@ const PanelOne = ({ data, fallbackOrder, orderId, isEditing, onChange }) => {
         data?.creation ??
         fallbackOrder?.creation ??
         fallbackOrder?.marketPlace?.creation,
-      type: "date", // Esto es solo referencial, está bloqueado
+      type: "date",
       isLocked: true,
     },
     {
@@ -161,6 +161,18 @@ const PanelOne = ({ data, fallbackOrder, orderId, isEditing, onChange }) => {
     },
   ];
 
+  const extras = fallbackOrder?.extras || data?.extras || {};
+  const hasLogistics = extras.courierName || extras.wmsName;
+
+  const wmsHistory = extras.wmsStatusHistory || [];
+  const lastWms = wmsHistory[wmsHistory.length - 1];
+
+  const courierHistory =
+    extras.courierStatusHistory?.length > 0
+      ? extras.courierStatusHistory
+      : extras.pinflagHistory || [];
+  const lastCourier = courierHistory[courierHistory.length - 1];
+
   return (
     <div className="space-y-6">
       <h2 className="text-lg font-semibold text-slate-800">
@@ -182,6 +194,60 @@ const PanelOne = ({ data, fallbackOrder, orderId, isEditing, onChange }) => {
           />
         ))}
       </div>
+      {hasLogistics && (
+        <div className="mt-8 pt-6 border-t border-slate-200">
+          <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider mb-4">
+            Trazabilidad Logística
+          </h3>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {extras.wmsName && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-5 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-wider text-blue-600 mb-1">
+                  Gestión de Bodega (WMS)
+                </p>
+                <p className="text-base font-bold text-slate-900">
+                  {extras.wmsName}
+                </p>
+                {lastWms && (
+                  <div className="mt-4 flex items-center justify-between border-t border-blue-100 pt-3">
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold capitalize bg-blue-100 text-blue-800">
+                      {lastWms.statusName || lastWms.statusId || lastWms.status}
+                    </span>
+                    <span className="text-xs font-medium text-slate-600">
+                      {formatDateTime(lastWms.date || lastWms.statusChangeDate)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {extras.courierName && (
+              <div className="rounded-xl border border-purple-200 bg-purple-50/40 p-5 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-wider text-purple-600 mb-1">
+                  Operador Logístico (Courier)
+                </p>
+                <p className="text-base font-bold text-slate-900">
+                  {extras.courierName}
+                </p>
+                {lastCourier && (
+                  <div className="mt-4 flex items-center justify-between border-t border-purple-100 pt-3">
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold capitalize bg-purple-100 text-purple-800">
+                      {lastCourier.statusName ||
+                        lastCourier.statusId ||
+                        lastCourier.status}
+                    </span>
+                    <span className="text-xs font-medium text-slate-600">
+                      {formatDateTime(
+                        lastCourier.date || lastCourier.statusChangeDate,
+                      )}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
