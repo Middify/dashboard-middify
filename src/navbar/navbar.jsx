@@ -104,6 +104,8 @@ const Navbar = ({
     switch (activeView) {
       case "stores":
         return "Tiendas";
+      case "orders-tracking":
+        return "Seguimiento de Pedidos";
       case "orders":
         return activeOrderState
           ? `Órdenes · ${orderStateLabels[activeOrderState] ?? activeOrderState}`

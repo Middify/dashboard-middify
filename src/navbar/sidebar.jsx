@@ -11,6 +11,7 @@ import LogoFull from "../assets/logo/logo-removebg-preview.png";
 import LogoCompact from "../assets/logo/middify.png";
 import { STATE_DEFINITIONS } from "../components/dashboard/CardsStates";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
+import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 
 const PRIMARY_NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", Icon: AssessmentIcon },
@@ -722,6 +723,32 @@ const Sidebar = ({
                     <div className="my-2 h-px bg-white/10" />
                   </>
                 )}
+                {/*
+                {visibility.orders && (
+                  <button
+                    type="button"
+                    onClick={() => handleViewChange("orders-tracking")}
+                    className={primaryButtonClasses(
+                      activeView === "orders-tracking",
+                    )}
+                  >
+                    {renderIconWrapper(
+                      <LocalShippingIcon fontSize="small" />,
+                      activeView === "orders-tracking",
+                    )}
+                    {!collapsed && (
+                      <span
+                        className={`transition-colors duration-200 ${
+                          activeView === "orders-tracking"
+                            ? "text-white font-semibold"
+                            : "text-white/80 group-hover:text-white"
+                        }`}
+                      >
+                        Seguimiento
+                      </span>
+                    )}
+                  </button>
+                )}*/}
                 {visibility.orders && (
                   <button
                     type="button"

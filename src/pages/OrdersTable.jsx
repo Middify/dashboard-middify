@@ -134,7 +134,7 @@ const OrdersTable = ({
     return !hasLockedOrder;
   }, [user, getSelectedOrders, selectedRowIds]);
 
-  // 🌟 NUEVA LÓGICA: Evaluar si se puede reprocesar la selección
+  // Evaluar si se puede reprocesar la selección
   const canReprocess = useMemo(() => {
     // Si no es musicChile, apagamos el botón automáticamente
     if (
@@ -263,7 +263,7 @@ const OrdersTable = ({
     clearSelection,
   ]);
 
-  // 🌟 NUEVA FUNCIÓN: Ejecutar el reprocesamiento
+  // Ejecutar el reprocesamiento
   const handleReprocessOrders = useCallback(async () => {
     const selectedOrders = getSelectedOrders();
 
@@ -353,6 +353,88 @@ const OrdersTable = ({
     exportFileName,
     visibleColumns,
   ]);
+  const isTableLoading = Boolean(grid?.loading);
+
+  const activeFilters = useMemo(() => {
+    const list = [];
+
+    if (selectedMarketplace) {
+      const mpObj = availableMarketplaces.find(
+        (m) => (m.raw || m) === selectedMarketplace,
+      );
+      list.push({
+        key: "marketplace",
+        label: "Tienda",
+        value: mpObj?.clean || selectedMarketplace,
+        onRemove: () => setSelectedMarketplace(""),
+      });
+    }
+    if (orderIdFilter) {
+      list.push({
+        key: "orderId",
+        label: "ID Orden",
+        value: orderIdFilter,
+        onRemove: () => setOrderIdFilter(""),
+      });
+    }
+    if (startDateFilter || endDateFilter) {
+      list.push({
+        key: "date",
+        label: "Fecha",
+        value: `${startDateFilter || "..."} al ${endDateFilter || "..."}`,
+        onRemove: () => {
+          setStartDateFilter("");
+          setEndDateFilter("");
+        },
+      });
+    }
+    if (processingStatusFilter) {
+      list.push({
+        key: "processingStatus",
+        label: "Procesamiento",
+        value: processingStatusFilter,
+        onRemove: () => setProcessingStatusFilter(""),
+      });
+    }
+    if (originStatusFilter) {
+      list.push({
+        key: "originStatus",
+        label: "Estado Origen",
+        value: originStatusFilter,
+        onRemove: () => setOriginStatusFilter(""),
+      });
+    }
+    if (folioFilter) {
+      list.push({
+        key: "folio",
+        label: "Folio",
+        value: folioFilter,
+        onRemove: () => setFolioFilter(""),
+      });
+    }
+
+    return list;
+  }, [
+    selectedMarketplace,
+    availableMarketplaces,
+    setSelectedMarketplace,
+    orderIdFilter,
+    startDateFilter,
+    endDateFilter,
+    processingStatusFilter,
+    originStatusFilter,
+    folioFilter,
+  ]);
+
+  const handleClearAllFilters = useCallback(() => {
+    setSelectedMarketplace("");
+    setOrderIdFilter("");
+    setStartDateFilter("");
+    setEndDateFilter("");
+    setProcessingStatusFilter("");
+    setOriginStatusFilter("");
+    setFolioFilter("");
+  }, [setSelectedMarketplace]);
 
   return (
     <>
@@ -385,9 +467,53 @@ const OrdersTable = ({
           isReprocessing={isReprocessing}
           canReprocess={canReprocess}
         />
-        <section className="rounded-2xl border border-slate-200 bg-white shadow-sm flex flex-col overflow-visible mt-10">
+        {/* BARRA DE FILTROS ACTIVOS */}
+        {activeFilters.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+            <span className="text-xs font-semibold text-slate-500">
+              Filtros activos:
+            </span>
+            {activeFilters.map((filter) => (
+              <span
+                key={filter.key}
+                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-xs font-medium text-indigo-700"
+              >
+                <span>
+                  <strong className="font-semibold">{filter.label}:</strong>{" "}
+                  {filter.value}
+                </span>
+                <button
+                  type="button"
+                  onClick={filter.onRemove}
+                  className="ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full text-indigo-500 hover:bg-indigo-200 hover:text-indigo-800 transition-colors"
+                  aria-label={`Quitar filtro ${filter.label}`}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            <button
+              type="button"
+              onClick={handleClearAllFilters}
+              className="text-xs font-semibold text-slate-500 underline hover:text-slate-800 ml-1"
+            >
+              Limpiar todos
+            </button>
+          </div>
+        )}
+        <section className="relative rounded-2xl border border-slate-200 bg-white shadow-sm flex flex-col overflow-visible mt-2">
+          {isTableLoading && (
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center rounded-2xl bg-white/70 backdrop-blur-[1px]">
+              <div className="h-9 w-9 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
+              <p className="mt-2.5 text-xs font-semibold text-slate-600">
+                Aplicando filtros y cargando órdenes...
+              </p>
+            </div>
+          )}
+
           <TableGrid
             {...grid}
+            loading={false}
             columns={visibleColumns}
             MobileComponent={OrderMobileCard}
             mobileComponentProps={{}}

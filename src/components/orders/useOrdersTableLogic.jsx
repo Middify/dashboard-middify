@@ -4,8 +4,8 @@ import {
   DASHBOARD_COLUMNS_TEMPLATE,
   useOrdersData,
   useTenantColumns,
+  fetchOrdersByState,
 } from "../../api/orders/getOrdersByState";
-import { fetchOrdersByState } from "../../api/orders/getOrdersByState";
 import {
   formatCurrency,
   formatDateTime,
@@ -43,9 +43,14 @@ const HeaderInputFilter = ({
 }) => {
   const [localVal, setLocalVal] = useState(value || "");
 
+  // Sincroniza cuando el padre limpia el filtro desde los chips
+  useEffect(() => {
+    setLocalVal(value || "");
+  }, [value]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (localVal !== value) onChange(localVal);
+      if (localVal !== (value || "")) onChange(localVal);
     }, 600);
     return () => clearTimeout(timer);
   }, [localVal, value, onChange]);
@@ -92,7 +97,6 @@ const getLogoUrl = (marketName) => {
 };
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
-const PREFETCH_STATES = ["deleted", "en proceso"];
 
 const getColumnRawValue = (order, key) => {
   if (!order) return null;
@@ -136,6 +140,24 @@ const getColumnRawValue = (order, key) => {
         ? totalVal.amount || 0
         : totalVal;
     }
+    case "salesOrder": {
+      const stages = Array.isArray(order.stages) ? order.stages : [];
+      const salesStage =
+        stages.find(
+          (s) =>
+            s.name === "createSalesOrder" &&
+            (s.extras?.salesOrderId || s.extras?.salesOrderNumber),
+        ) ||
+        stages.find(
+          (s) => s.extras?.salesOrderId || s.extras?.salesOrderNumber,
+        );
+
+      return (
+        salesStage?.extras?.salesOrderId ??
+        salesStage?.extras?.salesOrderNumber ??
+        "—"
+      );
+    }
     case "taxes":
     case "folioBoleta": {
       const doc = (order.documents || []).find((d) => {
@@ -149,7 +171,17 @@ const getColumnRawValue = (order, key) => {
         );
       });
 
-      return doc?.folio || doc?.number || doc?.idDocNo || doc?.name || "—";
+      const docFolio = doc?.folio || doc?.number || doc?.idDocNo || doc?.name;
+      if (docFolio) return docFolio;
+
+      // Fallback: buscar docNumber en stages cuando no se genera PDF
+      const stages = Array.isArray(order.stages) ? order.stages : [];
+      const invoiceStage =
+        stages.find(
+          (s) => s.name === "createInvoice" && s.extras?.docNumber != null,
+        ) || stages.find((s) => s.extras?.docNumber != null);
+
+      return invoiceStage?.extras?.docNumber ?? "—";
     }
     case "documents":
     case "boletaPdf": {
@@ -169,7 +201,6 @@ const getColumnRawValue = (order, key) => {
     case "message":
     case "mensaje":
       return order.message || "—";
-    //COURIER Y WMS
     case "courierName":
       return order.extras?.courierName || "—";
     case "courierStatus": {
@@ -271,7 +302,7 @@ const buildColumnDefinition = (
           return num1 - num2;
         },
         renderCell: ({ row }) => (
-          <span className="text-sm font-medium text-slate-700">
+          <span className="pr-3 text-sm font-medium text-slate-700 tabular-nums">
             {row[column.value]}
           </span>
         ),
@@ -365,11 +396,43 @@ const buildColumnDefinition = (
         },
       };
 
+    case "salesOrder":
+      return {
+        ...base,
+        minWidth: 150,
+        align: "center",
+        headerAlign: "center",
+        renderHeader: (params) => (
+          <HeaderInputFilter
+            title={params.colDef.headerName}
+            value={headerFilters?.salesOrder}
+            onChange={(val) =>
+              headerFilters.setDynamicFilter &&
+              headerFilters.setDynamicFilter("salesOrder", val)
+            }
+            placeholder="Buscar..."
+          />
+        ),
+        renderCell: ({ row }) => {
+          const val = row[column.value];
+          if (!val || val === "—") {
+            return <span className="text-slate-300">—</span>;
+          }
+          return (
+            <span className="inline-flex items-center rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
+              {val}
+            </span>
+          );
+        },
+      };
+
     case "taxes":
     case "folioBoleta":
       return {
         ...base,
-        minWidth: 150,
+        minWidth: 160,
+        align: "center",
+        headerAlign: "center",
         renderHeader: (params) => (
           <HeaderInputFilter
             title={params.colDef.headerName}
@@ -378,6 +441,15 @@ const buildColumnDefinition = (
             placeholder="Buscar..."
           />
         ),
+        renderCell: ({ row }) => {
+          const val = row[column.value];
+          if (!val || val === "—") {
+            return <span className="text-slate-300">—</span>;
+          }
+          return (
+            <span className="font-mono text-xs text-slate-700">{val}</span>
+          );
+        },
       };
 
     case "documents":
@@ -497,7 +569,6 @@ const buildColumnDefinition = (
         },
       };
 
-    // ESTADOS (COURIER Y WMS)
     case "courierStatus":
     case "wmsStatus":
       return {
@@ -511,7 +582,6 @@ const buildColumnDefinition = (
             { value: "in_transit", label: "En Tránsito" },
             { value: "on_delivery", label: "En Reparto" },
             { value: "delivered", label: "Entregado" },
-            //{ value: "shipped", label: "Enviado" },
           ];
           const currentOptions = isWms ? wmsStatuses : courierStatuses;
 
@@ -546,40 +616,6 @@ const buildColumnDefinition = (
           );
         },
       };
-    /*case "courierStatus":
-    case "wmsStatus":
-      return {
-        ...base,
-        minWidth: 170,
-        renderHeader: (params) => (
-          <HeaderInputFilter
-            title={params.colDef.headerName}
-            value={headerFilters[column.value]}
-            onChange={(val) =>
-              headerFilters.setDynamicFilter &&
-              headerFilters.setDynamicFilter(column.value, val)
-            }
-            placeholder="Buscar estado..."
-          />
-        ),
-        renderCell: ({ row }) => {
-          const val = row[column.value];
-          if (!val || val === "—") return <span className="text-slate-300">—</span>;
-
-          const isWms = column.value === "wmsStatus";
-          return (
-            <span
-              className={`px-2.5 py-1 text-xs font-semibold rounded-md border capitalize whitespace-nowrap ${
-                isWms
-                  ? "text-blue-700 bg-blue-50 border-blue-200"
-                  : "text-purple-700 bg-purple-50 border-purple-200"
-              }`}
-            >
-              {val}
-            </span>
-          );
-        },
-      };*/
 
     default:
       return base;
@@ -627,6 +663,11 @@ export const useOrdersTableLogic = ({
     [resetPagination],
   );
 
+  const clearDynamicFilters = useCallback(() => {
+    setDynamicFilters({});
+    resetPagination();
+  }, [resetPagination]);
+
   const apiStatus = selectedOrderState
     ? selectedOrderState.replace(/_/g, " ")
     : undefined;
@@ -647,6 +688,7 @@ export const useOrdersTableLogic = ({
       sortDirection: sortModel?.[0]?.sort,
       originStatus: originStatusFilter || undefined,
       processingStatus: processingStatusFilter || undefined,
+      salesOrder: dynamicFilters.salesOrder || undefined,
       folio: folioFilter || undefined,
       courierName: dynamicFilters.courierName || undefined,
       courierStatus: dynamicFilters.courierStatus || undefined,
@@ -671,14 +713,31 @@ export const useOrdersTableLogic = ({
     ],
   );
 
+  const hasActiveFilters = Boolean(
+    selectedMarketplace ||
+    orderIdFilter ||
+    startDateFilter ||
+    endDateFilter ||
+    originStatusFilter ||
+    processingStatusFilter ||
+    dynamicFilters.salesOrder ||
+    folioFilter ||
+    dynamicFilters.courierName ||
+    dynamicFilters.courierStatus ||
+    dynamicFilters.wmsName ||
+    dynamicFilters.wmsStatus,
+  );
+
   const {
     data: ordersData,
     isLoading: loadingOrders,
+    isFetching: fetchingOrders,
     error,
   } = useOrdersData(token, queryParams, refreshTrigger);
 
   const orders = ordersData?.orders || [];
   const meta = ordersData?.meta || {};
+  const isBusy = loadingOrders || fetchingOrders;
 
   const availableOriginStatuses = useMemo(() => {
     const STATUS_TRANSLATIONS = {
@@ -710,58 +769,28 @@ export const useOrdersTableLogic = ({
     }));
   }, [orders]);
 
+  // Prefetch controlado: solo precarga la página siguiente cuando no hay filtros activos
   useEffect(() => {
-    if (!token || !selectedTenantId || selectedTenantId === "") return;
-    const currentPage = paginationModel.page + 1;
-    const targets = [
-      currentPage + 1,
-      currentPage - 1 > 0 ? currentPage - 1 : null,
-      currentPage === 1 ? 3 : null,
-    ].filter(Boolean);
+    if (!token || !selectedTenantId || hasActiveFilters) return;
+    const nextPage = paginationModel.page + 2;
+    if (meta?.totalPages && nextPage > meta.totalPages) return;
 
-    targets.forEach((page) => {
-      const prefetchParams = { ...queryParams, page };
-      queryClient.prefetchQuery({
-        queryKey: ["orders", token, prefetchParams, refreshTrigger],
-        queryFn: ({ signal }) =>
-          fetchOrdersByState({ token, params: prefetchParams, signal }),
-        staleTime: 1000 * 120,
-        cacheTime: 1000 * 600,
-      });
+    const prefetchParams = { ...queryParams, page: nextPage };
+    queryClient.prefetchQuery({
+      queryKey: ["orders", token, prefetchParams, refreshTrigger],
+      queryFn: ({ signal }) =>
+        fetchOrdersByState({ token, params: prefetchParams, signal }),
+      staleTime: 1000 * 120,
+      cacheTime: 1000 * 600,
     });
   }, [
     token,
     selectedTenantId,
+    hasActiveFilters,
     queryParams,
     refreshTrigger,
     paginationModel.page,
-    queryClient,
-  ]);
-
-  useEffect(() => {
-    if (!token || !selectedTenantId || selectedTenantId === "") return;
-    const candidateStates = PREFETCH_STATES.filter((s) => s !== apiStatus);
-    candidateStates.forEach((state) => {
-      const params = {
-        ...queryParams,
-        state: state,
-        page: 1,
-        pageSize: paginationModel.pageSize,
-      };
-      queryClient.prefetchQuery({
-        queryKey: ["orders", token, params, refreshTrigger],
-        queryFn: ({ signal }) => fetchOrdersByState({ token, params, signal }),
-        staleTime: 1000 * 120,
-        cacheTime: 1000 * 600,
-      });
-    });
-  }, [
-    token,
-    selectedTenantId,
-    queryParams,
-    apiStatus,
-    paginationModel.pageSize,
-    refreshTrigger,
+    meta?.totalPages,
     queryClient,
   ]);
 
@@ -1012,6 +1041,7 @@ export const useOrdersTableLogic = ({
       marketPlace: selectedMarketplace,
       originStatus: originStatusFilter,
       processingStatus: processingStatusFilter,
+      salesOrder: dynamicFilters.salesOrder,
       folio: folioFilter,
     };
 
@@ -1038,7 +1068,7 @@ export const useOrdersTableLogic = ({
   ]);
 
   return {
-    loading: loadingOrders,
+    loading: isBusy,
     error,
     selectedStateLabel: getSelectedStateLabel(selectedOrderState),
     selectedRowIds: rowSelectionModel,
@@ -1048,6 +1078,9 @@ export const useOrdersTableLogic = ({
     selectedMarketplace,
     setSelectedMarketplace,
     availableOriginStatuses,
+    dynamicFilters,
+    handleDynamicFilterChange,
+    clearDynamicFilters,
     clearSelection: () => handleSelectionModelChange([]),
     refreshData: triggerRefresh,
     formatOrdersForExport: formatOrdersForExportFunc,
@@ -1056,7 +1089,7 @@ export const useOrdersTableLogic = ({
     grid: {
       rows,
       columns,
-      loading: loadingOrders,
+      loading: isBusy,
       paginationModel,
       onPaginationModelChange: setPaginationModel,
       pageSizeOptions: PAGE_SIZE_OPTIONS,

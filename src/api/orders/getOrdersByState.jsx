@@ -13,6 +13,7 @@ export const DASHBOARD_COLUMNS_TEMPLATE = [
   { value: "status", title: "ESTADO ORDEN", active: true },
   { value: "subTotal", title: "COSTO ENVÍO", active: true },
   { value: "total", title: "TOTAL PAGADO", active: true },
+  { value: "salesOrder", title: "Orden de Venta", active: true },
   { value: "taxes", title: "FOLIO BOLETA", active: true },
   { value: "documents", title: "BOLETA", active: true },
   { value: "message", title: "MENSAJE", active: true },
@@ -30,6 +31,7 @@ export const buildUrlWithParams = ({
   endDate,
   originStatus,
   processingStatus,
+  salesOrder,
   folio,
   sortField,
   sortDirection,
@@ -51,6 +53,7 @@ export const buildUrlWithParams = ({
   if (originStatus) url.searchParams.set("originStatus", originStatus);
   if (processingStatus)
     url.searchParams.set("processingStatus", processingStatus);
+  if (salesOrder) url.searchParams.set("salesOrder", salesOrder);
   if (folio) url.searchParams.set("folio", folio);
   if (sortField) url.searchParams.set("sortField", sortField);
   if (sortDirection) url.searchParams.set("sortDirection", sortDirection);

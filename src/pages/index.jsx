@@ -20,6 +20,7 @@ const Price = lazy(() => import("./Price"));
 const RecycleBin = lazy(() => import("./RecycleBin"));
 const DetailsOrders = lazy(() => import("./DetailsOrders"));
 const HelpDashboard = lazy(() => import("./HelpDashboard"));
+const OrderTracking = lazy(() => import("./OrderTracking"));
 // Componentes secundarios también lazy
 const StoreDetail = lazy(() => import("../components/stores/StoreDetail"));
 const ProductDetails = lazy(
@@ -150,6 +151,63 @@ const OrdersTableWrapper = () => {
     />
   );
 };
+const OrderTrackingWrapper = () => {
+  const { token, selectedTenantId, selectedTenantName, marketplaceTenants } =
+    useOutletContext();
+
+  const navigate = useNavigate();
+
+  const availableMarketplaces = useMemo(() => {
+    if (!Array.isArray(marketplaceTenants)) return [];
+
+    const cleanMarketplaceName = (name) =>
+      name ? String(name).replace(/[-_]+/g, " ").trim() : "";
+
+    const rawNames = selectedTenantId
+      ? marketplaceTenants
+          .find(
+            (t) => t.tenantId === selectedTenantId || t.id === selectedTenantId,
+          )
+          ?.marketplaces?.map((m) => m.name) || []
+      : marketplaceTenants.flatMap((t) =>
+          Array.isArray(t.marketplaces)
+            ? t.marketplaces.map((m) => m.name)
+            : [],
+        );
+
+    return Array.from(new Set(rawNames.filter(Boolean)))
+      .map((rawName) => ({
+        raw: rawName,
+        clean: cleanMarketplaceName(rawName),
+      }))
+      .sort((a, b) => a.clean.localeCompare(b.clean));
+  }, [marketplaceTenants, selectedTenantId]);
+
+  const handleSelectOrder = useCallback(
+    (order) => {
+      const orderId = order?._id ?? order?.id ?? null;
+      if (!orderId) return;
+
+      navigate(`/orders/${encodeURIComponent(orderId)}`, {
+        state: {
+          order,
+          from: "orders-tracking",
+        },
+      });
+    },
+    [navigate],
+  );
+
+  return (
+    <OrderTracking
+      token={token}
+      selectedTenantId={selectedTenantId}
+      selectedTenantName={selectedTenantName}
+      onSelectOrder={handleSelectOrder}
+      availableMarketplaces={availableMarketplaces}
+    />
+  );
+};
 
 const RecycleBinWrapper = () => {
   const { token, user, selectedTenantId } = useOutletContext();
@@ -189,14 +247,16 @@ const DetailsRoute = () => {
     location.state?.fromOrderState ?? lastOrderState ?? null;
 
   const handleCloseOrderDetails = useCallback(() => {
-    if (lastKnownOrderState) {
+    if (location.state?.from === "orders-tracking") {
+      navigate("/orders-tracking", { replace: true });
+    } else if (lastKnownOrderState) {
       navigate(`/orders?state=${encodeURIComponent(lastKnownOrderState)}`, {
         replace: true,
       });
     } else {
       navigate("/orders", { replace: true });
     }
-  }, [navigate, lastKnownOrderState]);
+  }, [navigate, lastKnownOrderState, location.state]);
 
   return (
     <DetailsOrders
@@ -255,6 +315,7 @@ const Index = ({ token, currentUser }) => {
             element={<Navigate to="/orders" replace />}
           />
           <Route path="/orders/:orderId" element={<DetailsRoute />} />
+          <Route path="/orders-tracking" element={<OrderTrackingWrapper />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

@@ -5,6 +5,8 @@ import { alertsProducts } from "../../utils/alertsProducts";
 
 const ImportProductsModal = lazy(() => import("./ImportProductsModal"));
 const SyncSkuModal = lazy(() => import("./SyncSkuModal"));
+const UploadHomologationModal = lazy(() => import("./UploadHomologationModal"));
+const StockSyncListsModal = lazy(() => import("./StockSyncListsModal"));
 
 const PRODUCT_STATES = [
   { value: "created", label: "Creada" },
@@ -28,6 +30,7 @@ const ProductsTableHeader = ({
   tenantName,
   searchValue = "",
   onSearchChange = () => {},
+  extraFilters,
   // isStateChangeLockedForAdmin = false,
 }) => {
   const [loading, setLoading] = useState(null);
@@ -111,6 +114,21 @@ const ProductsTableHeader = ({
 
   // Usuario Básico
   const isBasicUser = !isSuperOrMiddifyAdmin && !isAdmin;
+
+  const ALLOWED_HOMOLOGATION_TENANTS = [
+    "huevosSantaMarta",
+    "blascool",
+    "buenasMigas",
+  ];
+  const canHomologate =
+    !isBasicUser && ALLOWED_HOMOLOGATION_TENANTS.includes(tenantName);
+
+  // Listas Blanca/Negra de sync de stock (disponible para todos los usuarios)
+  const canManageStockLists = Boolean(tenantId || tenantName);
+
+  // Sync SKU habilitado solo para musicChile
+  const canSyncSku =
+    !isBasicUser && String(tenantName || "").toLowerCase() === "musicchile";
   return (
     <div className="flex flex-col gap-4">
       <header className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
@@ -172,12 +190,33 @@ const ProductsTableHeader = ({
                 </button>
               </>
             )}
-            <button
-              onClick={() => setModal("sync")}
-              className="px-4 py-2 rounded-2xl bg-amber-50 text-amber-600 text-sm font-bold hover:bg-amber-600 hover:text-white transition-all shadow-sm active:scale-95"
-            >
-              Sincronizar SKU
-            </button>
+            {/* Solo tenants permitidos verán esto */}
+            {canHomologate && (
+              <button
+                onClick={() => setModal("homologate")}
+                className="px-4 py-2 rounded-2xl bg-fuchsia-50 text-fuchsia-600 text-sm font-bold hover:bg-fuchsia-600 hover:text-white transition-all shadow-sm active:scale-95"
+              >
+                Homologar SKUs
+              </button>
+            )}
+            {/* Listas Blanca/Negra de Stock */}
+            {canManageStockLists && (
+              <button
+                onClick={() => setModal("stockLists")}
+                className="px-4 py-2 rounded-2xl bg-indigo-50 text-indigo-600 text-sm font-bold hover:bg-indigo-600 hover:text-white transition-all shadow-sm active:scale-95"
+              >
+                Listas de Stock
+              </button>
+            )}
+            {/* Sincronizar SKU: solo visible para musicChile */}
+            {canSyncSku && (
+              <button
+                onClick={() => setModal("sync")}
+                className="px-4 py-2 rounded-2xl bg-amber-50 text-amber-600 text-sm font-bold hover:bg-amber-600 hover:text-white transition-all shadow-sm active:scale-95"
+              >
+                Sincronizar SKU
+              </button>
+            )}
             <button
               onClick={onExportData}
               disabled={exportDisabled || isExportingData}
@@ -223,6 +262,11 @@ const ProductsTableHeader = ({
               placeholder="Buscar por SKU..."
             />
           </div>
+          {extraFilters && (
+            <div className="w-full sm:w-auto flex justify-end">
+              {extraFilters}
+            </div>
+          )}
 
           {infoChips.length > 0 && (
             <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
@@ -292,6 +336,32 @@ const ProductsTableHeader = ({
             tenantName={tenantName}
             onImportSuccess={() => {
               setModal(null);
+              onDeleteSuccess?.();
+            }}
+          />
+        )}
+        {modal === "homologate" && (
+          <UploadHomologationModal
+            isOpen={true}
+            onClose={() => setModal(null)}
+            token={token}
+            tenantId={tenantId}
+            tenantName={tenantName}
+            onSuccess={() => {
+              // Llamamos a onDeleteSuccess para que refresque la tabla principal
+              // (aunque el nombre diga Delete, internamente hace fetchProducts)
+              onDeleteSuccess?.();
+            }}
+          />
+        )}
+        {modal === "stockLists" && (
+          <StockSyncListsModal
+            isOpen={true}
+            onClose={() => setModal(null)}
+            token={token}
+            tenantId={tenantId}
+            tenantName={tenantName}
+            onSuccess={() => {
               onDeleteSuccess?.();
             }}
           />

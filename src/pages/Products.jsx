@@ -4,7 +4,7 @@ import ProductsTableHeader from "../components/products/ProductsTableHeader";
 import TableGrid from "../components/common/TableGrid";
 import ProductMobileCard from "../components/products/ProductMobileCard";
 import { useProductsTableLogic } from "../components/products/useProductsTableLogic";
-
+import SkuMappingsTable from "../components/products/SkuMappingsTable";
 //buscador por sku
 const useDebounce = (value, delay) => {
   const [debouncedValue, setDebouncedValue] = useState(value);
@@ -22,7 +22,17 @@ const useDebounce = (value, delay) => {
   return debouncedValue;
 };
 
-const Products = () => {
+/*const Products = () => {
+  const {
+    token,
+    selectedTenantId,
+    selectedTenantName,
+    user,
+    resolvedProductState,
+  } = useOutletContext() || {};
+  const navigate = useNavigate();
+  const [skuSearch, setSkuSearch] = useState("");*/
+const StandardProductsTable = () => {
   const {
     token,
     selectedTenantId,
@@ -32,7 +42,6 @@ const Products = () => {
   } = useOutletContext() || {};
   const navigate = useNavigate();
   const [skuSearch, setSkuSearch] = useState("");
-
   const debouncedSkuSearch = useDebounce(skuSearch, 500); // Espera 500ms
 
   const {
@@ -107,6 +116,27 @@ const Products = () => {
       />
     </div>
   );
+};
+const Products = () => {
+  const context = useOutletContext() || {};
+  const { selectedTenantName, selectedTenantId, token, user } = context;
+
+  const B2B_TENANTS = ["huevosSantaMarta", "blascool", "buenasMigas"];
+  const isB2B = B2B_TENANTS.includes(selectedTenantName);
+
+  if (isB2B) {
+    return (
+      <SkuMappingsTable
+        tenantId={selectedTenantId}
+        tenantName={selectedTenantName}
+        token={token}
+        user={user}
+      />
+    );
+  }
+
+  // Si no es B2B, renderiza la tabla de siempre
+  return <StandardProductsTable />;
 };
 
 export default Products;

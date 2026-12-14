@@ -34,6 +34,7 @@ const deriveView = (pathname, hasDetail) => {
   if (pathname.startsWith("/recycle")) return "recycle";
   if (pathname.startsWith("/stores")) return "stores";
   if (pathname.startsWith("/users")) return "users";
+  if (pathname.startsWith("/orders-tracking")) return "orders-tracking";
   if (pathname.startsWith("/orders")) return "orders";
   if (pathname.startsWith("/products")) return "products";
   if (pathname.startsWith("/price")) return "price";
@@ -112,7 +113,12 @@ const MainLayout = () => {
 
   // ESTADO DERIVADO
   const sidebarActiveView = useMemo(() => {
-    if (currentView === "detailsOrders") return "orders";
+    //if (currentView === "detailsOrders") return "orders";
+    if (currentView === "detailsOrders") {
+      return location.state?.from === "orders-tracking"
+        ? "orders-tracking"
+        : "orders";
+    }
     if (currentView === "products" && location.state?.from === "price")
       return "price";
     return currentView;
@@ -200,6 +206,9 @@ const MainLayout = () => {
           break;
         case "help":
           navigate("/help");
+          break;
+        case "orders-tracking":
+          navigate("/orders-tracking");
           break;
       }
     },

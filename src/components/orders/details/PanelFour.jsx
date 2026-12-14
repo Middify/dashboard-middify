@@ -1,10 +1,61 @@
 import PropTypes from "prop-types";
 import { formatText } from "./formatters";
 
+const getNoteAttribute = (attributes, possibleKeys) => {
+  if (!Array.isArray(attributes)) return null;
+
+  const lowerKeys = possibleKeys.map((k) => k.toLowerCase());
+
+  const attr = attributes.find(
+    (a) => a.name && lowerKeys.includes(String(a.name).toLowerCase().trim()),
+  );
+
+  return attr ? attr.value : null;
+};
 const PanelFour = ({ data, isEditing, onChange }) => {
   if (!data || Object.keys(data).length === 0) {
     return <p className="text-sm text-slate-600">Sin datos</p>;
   }
+  const noteAttributes = data?.extras?.note_attributes || [];
+
+  const RUT_ALIAS = [
+    "RUTEmpresa",
+    "billing_vat_number",
+    "RUT",
+    "vat_number",
+    "rut_empresa",
+  ];
+  const RAZON_SOCIAL_ALIAS = [
+    "RazonSocial",
+    "Razon social",
+    "billing_company",
+    "company",
+  ];
+  const GIRO_ALIAS = ["Giro", "billing_business_activity", "activity"];
+  const CORREO_ALIAS = [
+    "Correo Electrónico",
+    "email_empresa",
+    "billing_email",
+    "email",
+  ];
+
+  // Intentamos extraer los valores usando las variantes
+  const extractedRut = getNoteAttribute(noteAttributes, RUT_ALIAS);
+  const extractedRazonSocial = getNoteAttribute(
+    noteAttributes,
+    RAZON_SOCIAL_ALIAS,
+  );
+  const extractedCorreo = getNoteAttribute(noteAttributes, CORREO_ALIAS);
+  const mergedData = {
+    idDocNo: extractedRut || data.idDocNo,
+    idDocType: extractedRut ? "RUT" : data.idDocType || null,
+    personType: extractedRazonSocial ? "Jurídica" : data.personType || null,
+    businessName: extractedRazonSocial || data.businessName,
+    name: data.name,
+    lastName: data.lastName,
+    mail: extractedCorreo || data.mail,
+    phone: data.phone,
+  };
 
   const fields = [
     {
@@ -52,7 +103,7 @@ const PanelFour = ({ data, isEditing, onChange }) => {
             <div className="mt-1">
               <input
                 type="text"
-                value={data[field.key] || ""}
+                value={mergedData[field.key] || ""}
                 onChange={(e) => onChange(field.key, e.target.value)}
                 placeholder={field.placeholder}
                 className="w-full text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-md px-2 py-1 mt-1 focus:outline-none focus:border-indigo-500 focus:bg-white"
@@ -63,7 +114,7 @@ const PanelFour = ({ data, isEditing, onChange }) => {
             </div>
           ) : (
             <p className="mt-1 text-sm text-slate-700">
-              {formatText(data[field.key])}
+              {formatText(mergedData[field.key])}
             </p>
           )}
         </div>
