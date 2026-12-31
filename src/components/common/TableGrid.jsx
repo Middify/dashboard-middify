@@ -110,10 +110,23 @@ const TableGrid = ({
 
   const handleGridSelectionChange = (model) => {
     if (!onRowSelectionModelChange) return;
+
     if (Array.isArray(model)) {
       onRowSelectionModelChange(model);
       return;
     }
+
+    if (model?.type === "exclude") {
+      const excluded =
+        model.ids instanceof Set ? model.ids : new Set(model.ids || []);
+      const currentPageIds = allRowIds.filter((id) => !excluded.has(id));
+      const otherPagesIds = (rowSelectionModel || []).filter(
+        (id) => !allRowIds.includes(id),
+      );
+      onRowSelectionModelChange([...otherPagesIds, ...currentPageIds]);
+      return;
+    }
+
     const next =
       model?.ids instanceof Set
         ? Array.from(model.ids)

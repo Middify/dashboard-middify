@@ -800,7 +800,14 @@ export const useOrdersTableLogic = ({
     selectedTenantName,
   );
 
-  const { isExporting, startExport } = useExportOrders({
+  const {
+    isExporting,
+    exportStatus,
+    downloadUrl: exportDownloadUrl,
+    error: exportError,
+    startExport,
+    resetExportState,
+  } = useExportOrders({
     token,
     onSuccess: onExportSuccess,
   });
@@ -1031,41 +1038,47 @@ export const useOrdersTableLogic = ({
     [activeColumns],
   );
 
-  const handleExport = useCallback(() => {
-    const filters = {
-      state: apiStatus,
-      tenantId: selectedTenantId,
-      tenantName: selectedTenantName,
-      startDate: startDateFilter,
-      endDate: endDateFilter,
-      marketPlace: selectedMarketplace,
-      originStatus: originStatusFilter,
-      processingStatus: processingStatusFilter,
-      salesOrder: dynamicFilters.salesOrder,
-      folio: folioFilter,
-    };
+  const handleExport = useCallback(
+    (deliveryMethod = "email", onlySelected = false) => {
+      const filters = {
+        state: apiStatus,
+        tenantId: selectedTenantId,
+        tenantName: selectedTenantName,
+        startDate: startDateFilter,
+        endDate: endDateFilter,
+        marketPlace: selectedMarketplace,
+        originStatus: originStatusFilter,
+        processingStatus: processingStatusFilter,
+        folio: folioFilter,
+        salesOrder: dynamicFilters.salesOrder,
+      };
 
-    const selectedIds = getSelectedOrderIds();
-    if (selectedIds && selectedIds.length > 0) {
-      filters.orderIds = selectedIds;
-    }
+      if (onlySelected) {
+        const selectedIds = getSelectedOrderIds();
+        if (selectedIds && selectedIds.length > 0) {
+          filters.orderIds = selectedIds;
+        }
+      }
 
-    Object.keys(filters).forEach((k) => !filters[k] && delete filters[k]);
+      Object.keys(filters).forEach((k) => !filters[k] && delete filters[k]);
 
-    startExport(filters);
-  }, [
-    apiStatus,
-    selectedTenantId,
-    selectedTenantName,
-    startDateFilter,
-    endDateFilter,
-    selectedMarketplace,
-    originStatusFilter,
-    processingStatusFilter,
-    folioFilter,
-    startExport,
-    getSelectedOrderIds,
-  ]);
+      startExport(filters, deliveryMethod);
+    },
+    [
+      apiStatus,
+      selectedTenantId,
+      selectedTenantName,
+      startDateFilter,
+      endDateFilter,
+      selectedMarketplace,
+      originStatusFilter,
+      processingStatusFilter,
+      folioFilter,
+      dynamicFilters.salesOrder,
+      startExport,
+      getSelectedOrderIds,
+    ],
+  );
 
   return {
     loading: isBusy,
@@ -1085,6 +1098,10 @@ export const useOrdersTableLogic = ({
     refreshData: triggerRefresh,
     formatOrdersForExport: formatOrdersForExportFunc,
     exporting: isExporting,
+    exportStatus,
+    exportDownloadUrl,
+    exportError,
+    resetExportState,
     onExport: handleExport,
     grid: {
       rows,

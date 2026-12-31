@@ -10,6 +10,10 @@ import { STATE_DEFINITIONS } from "../components/dashboard/CardsStates";
 import exportOrdersToExcel from "../utils/exportOrdersToExcel";
 import PropTypes from "prop-types";
 import { reprocessOrders } from "../api/orders/reprocessOrders";
+import {
+  notifyCasaMylFlow,
+  mapToCasaMylStatus,
+} from "../api/orders/notifyCasaMylFlow";
 
 const OrdersTable = ({
   token = null,
@@ -45,6 +49,10 @@ const OrdersTable = ({
     setSelectedMarketplace,
     availableOriginStatuses,
     exporting,
+    exportStatus,
+    exportDownloadUrl,
+    exportError,
+    resetExportState,
     onExport,
   } = useOrdersTableLogic({
     token,
@@ -241,6 +249,28 @@ const OrdersTable = ({
         mailUser: userEmail,
       });
 
+      //Solo para casamyl para quitar de la cola de Middify y Softland
+      const isCasaMyl =
+        String(selectedTenantName || "").toLowerCase() === "casamyl";
+
+      if (isCasaMyl && mapToCasaMylStatus(pendingStatus.value)) {
+        try {
+          await notifyCasaMylFlow({
+            orderIds: selectedIds,
+            status: pendingStatus.value,
+            userEmail,
+          });
+        } catch (flowErr) {
+          console.error("Error al limpiar colas en CasaMYL:", flowErr);
+          setSnackbar({
+            open: true,
+            message:
+              "Estado actualizado, pero hubo un error al quitar las órdenes de la cola de CasaMYL/Softland.",
+            severity: "warning",
+          });
+        }
+      }
+
       refreshData();
       clearSelection();
       setShowStatusModal(false);
@@ -257,6 +287,7 @@ const OrdersTable = ({
   }, [
     token,
     user,
+    selectedTenantName,
     getSelectedOrderIds,
     pendingStatus,
     refreshData,
@@ -315,10 +346,13 @@ const OrdersTable = ({
     return `${parts.map(sanitize).join("_")}.xlsx`;
   }, [selectedTenantName, selectedStateLabel]);
 
-  const handleExportAllOrders = useCallback(async () => {
-    if (!token) return alert("No hay token de autenticación para exportar.");
-    onExport();
-  }, [token, onExport]);
+  const handleExportAllOrders = useCallback(
+    async (deliveryMethod, onlySelected) => {
+      if (!token) return alert("No hay token de autenticación para exportar.");
+      onExport(deliveryMethod, onlySelected);
+    },
+    [token, onExport],
+  );
 
   const handleExportSelectedOrders = useCallback(async () => {
     const selectedOrders = getSelectedOrders();
@@ -466,6 +500,12 @@ const OrdersTable = ({
           onReprocessData={handleReprocessOrders}
           isReprocessing={isReprocessing}
           canReprocess={canReprocess}
+          totalOrdersCount={grid.rowCount}
+          userEmail={user?.email || user?.mail || ""}
+          exportStatus={exportStatus}
+          exportDownloadUrl={exportDownloadUrl}
+          exportError={exportError}
+          onResetExportState={resetExportState}
         />
         {/* BARRA DE FILTROS ACTIVOS */}
         {activeFilters.length > 0 && (

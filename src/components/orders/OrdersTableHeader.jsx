@@ -1,7 +1,9 @@
+import { useState } from "react";
 import PropTypes from "prop-types";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import CircularProgress from "@mui/material/CircularProgress";
 import ReplayIcon from "@mui/icons-material/Replay";
+import ExportOrdersModal from "./ExportOrdersModal";
 
 const OrdersTableHeader = ({
   title,
@@ -16,9 +18,12 @@ const OrdersTableHeader = ({
   onExportData,
   isExportingData,
   exportDisabled,
-  onExportSelectedData,
-  isExportingSelectedData,
-  exportSelectedDisabled,
+  totalOrdersCount = 0,
+  userEmail = "",
+  exportStatus = "idle",
+  exportDownloadUrl = null,
+  exportError = null,
+  onResetExportState,
   canEditState,
   selectedMarketplace,
   onMarketplaceChange,
@@ -33,16 +38,30 @@ const OrdersTableHeader = ({
   isReprocessing,
   canReprocess,
 }) => {
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exportScope, setExportScope] = useState("all"); // "all" | "selected"
+
   const hasSelection = selectedCount > 0;
   const hasActiveFilters = Boolean(
     selectedMarketplace || orderIdFilter || startDateFilter || endDateFilter,
   );
   const canTriggerExport =
     typeof onExportData === "function" && !exportDisabled;
-  const canTriggerExportSelected =
-    hasSelection &&
-    typeof onExportSelectedData === "function" &&
-    !exportSelectedDisabled;
+
+  const openExportModal = (scope) => {
+    if (!canTriggerExport || isExportingData) return;
+    onResetExportState?.();
+    setExportScope(scope);
+    setIsExportModalOpen(true);
+  };
+
+  const handleCloseExportModal = () => {
+    setIsExportModalOpen(false);
+    onResetExportState?.();
+  };
+
+  const totalOrdersToExport =
+    exportScope === "selected" ? selectedCount : totalOrdersCount;
 
   return (
     <div className="w-full overflow-x-auto pb-1">
@@ -91,17 +110,36 @@ const OrdersTableHeader = ({
               {hasSelection ? (
                 <div className="relative">
                   {(() => {
+                    const isCasaMyl =
+                      String(tenantName || "").toLowerCase() === "casamyl";
+
                     const ALLOWED_TRANSITIONS = [
                       "procesada",
                       "error",
                       "success",
                       "failed",
+                      ...(isCasaMyl ? ["descartada"] : []),
                     ];
+
                     const validOptions = stateOptions.filter((opt) =>
                       ALLOWED_TRANSITIONS.includes(
                         String(opt.value).toLowerCase(),
                       ),
                     );
+
+                    // Si "descartada" no viene en stateOptions, la agregamos solo para CasaMYL
+                    if (
+                      isCasaMyl &&
+                      !validOptions.some(
+                        (opt) =>
+                          String(opt.value).toLowerCase() === "descartada",
+                      )
+                    ) {
+                      validOptions.push({
+                        value: "descartada",
+                        label: "Descartada",
+                      });
+                    }
 
                     return (
                       <select
@@ -111,7 +149,7 @@ const OrdersTableHeader = ({
                         disabled={
                           !canEditState ||
                           isProcessing ||
-                          stateOptions.length === 0
+                          validOptions.length === 0
                         }
                         title={
                           !canEditState
@@ -124,7 +162,6 @@ const OrdersTableHeader = ({
                             ? " Edición Bloqueada"
                             : "Cambiar estado..."}
                         </option>
-                        {/* Solo mostramos las opciones si tiene permiso */}
                         {canEditState &&
                           validOptions.map((option) => (
                             <option key={option.value} value={option.value}>
@@ -149,11 +186,6 @@ const OrdersTableHeader = ({
 
             {/* Botones de Exportación */}
             <div className="flex flex-nowrap items-center gap-2">
-              {/* Texto de ayuda dinámico */}
-              {!hasSelection && (
-                <span className="hidden sm:block text-xs text-slate-400 italic mr-1"></span>
-              )}
-              {/* Botón Reprocesar */}
               {hasSelection && canReprocess && (
                 <button
                   type="button"
@@ -174,9 +206,7 @@ const OrdersTableHeader = ({
               {/* Botón Exportar Todo / Exportar Filtrado */}
               <button
                 type="button"
-                onClick={() =>
-                  canTriggerExport && !isExportingData && onExportData()
-                }
+                onClick={() => openExportModal("all")}
                 className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap ${
                   hasSelection
                     ? "border border-slate-200 bg-white text-slate-700 hover:border-indigo-500 hover:text-indigo-600"
@@ -189,7 +219,7 @@ const OrdersTableHeader = ({
                     : "Exportar todas las órdenes de la base de datos"
                 }
               >
-                {isExportingData && !hasSelection ? (
+                {isExportingData && exportScope === "all" ? (
                   <CircularProgress size={14} color="inherit" />
                 ) : (
                   <FileDownloadOutlinedIcon className="text-[16px]" />
@@ -203,16 +233,12 @@ const OrdersTableHeader = ({
               {hasSelection && (
                 <button
                   type="button"
-                  onClick={() =>
-                    canTriggerExportSelected &&
-                    !isExportingSelectedData &&
-                    onExportData()
-                  }
+                  onClick={() => openExportModal("selected")}
                   className="flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
                   disabled={!canTriggerExport || isExportingData}
                   title="Exportar solo las órdenes seleccionadas"
                 >
-                  {isExportingData && hasSelection ? (
+                  {isExportingData && exportScope === "selected" ? (
                     <CircularProgress size={14} color="inherit" />
                   ) : (
                     <FileDownloadOutlinedIcon className="text-[16px]" />
@@ -226,7 +252,7 @@ const OrdersTableHeader = ({
 
         <div className="mt-5 border-t border-slate-100 pt-5">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            {/* Contenedor del Filtro  */}
+            {/* Filtro de Marketplace */}
             <div className="relative w-full sm:w-64">
               <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
                 <svg
@@ -326,7 +352,6 @@ const OrdersTableHeader = ({
                   min={startDateFilter}
                 />
               </div>
-              {/* Botón para limpiar ambas fechas simultáneamente */}
               {(startDateFilter || endDateFilter) && (
                 <button
                   type="button"
@@ -353,11 +378,24 @@ const OrdersTableHeader = ({
               )}
             </div>
 
-            {/* Opcional: Si en el futuro quiero poner el texto "ENCONTRADOS X" */}
             <div></div>
           </div>
         </div>
       </header>
+
+      <ExportOrdersModal
+        isOpen={isExportModalOpen}
+        onClose={handleCloseExportModal}
+        totalOrders={totalOrdersToExport}
+        userEmail={userEmail}
+        isExporting={isExportingData}
+        exportStatus={exportStatus}
+        downloadUrl={exportDownloadUrl}
+        error={exportError}
+        onConfirmExport={(deliveryMethod) =>
+          onExportData(deliveryMethod, exportScope === "selected")
+        }
+      />
     </div>
   );
 };
@@ -388,9 +426,12 @@ OrdersTableHeader.propTypes = {
   onExportData: PropTypes.func,
   isExportingData: PropTypes.bool,
   exportDisabled: PropTypes.bool,
-  onExportSelectedData: PropTypes.func,
-  isExportingSelectedData: PropTypes.bool,
-  exportSelectedDisabled: PropTypes.bool,
+  totalOrdersCount: PropTypes.number,
+  userEmail: PropTypes.string,
+  exportStatus: PropTypes.string,
+  exportDownloadUrl: PropTypes.string,
+  exportError: PropTypes.object,
+  onResetExportState: PropTypes.func,
   canEditState: PropTypes.bool,
   selectedMarketplace: PropTypes.string,
   onMarketplaceChange: PropTypes.func,
@@ -410,9 +451,12 @@ OrdersTableHeader.defaultProps = {
   onExportData: undefined,
   isExportingData: false,
   exportDisabled: false,
-  onExportSelectedData: undefined,
-  isExportingSelectedData: false,
-  exportSelectedDisabled: false,
+  totalOrdersCount: 0,
+  userEmail: "",
+  exportStatus: "idle",
+  exportDownloadUrl: null,
+  exportError: null,
+  onResetExportState: undefined,
   canEditState: true,
   onStartDateChange: () => {},
   onEndDateChange: () => {},
